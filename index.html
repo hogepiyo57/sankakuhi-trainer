@@ -114,7 +114,7 @@
     #screen-quiz .question { font-size: 1.9rem; margin: 2px 0; }
     #screen-quiz .hint-box { padding: 4px 8px; margin: 4px 0 2px; }
     #screen-quiz .hint-title { margin: 0; }
-    #screen-quiz .hint-box svg { max-height: max(120px, calc(100vh - 424px)); max-height: max(120px, calc(100dvh - 424px)); }
+    #screen-quiz .hint-box svg { max-height: max(120px, calc(100vh - 400px)); max-height: max(120px, calc(100dvh - 400px)); }
     #screen-quiz .choices { margin-top: 8px; gap: 6px; }
     #screen-quiz .choice { min-height: 58px; }
     #screen-quiz .feedback { margin-top: 8px; padding: 6px 10px; }
@@ -833,9 +833,6 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
     mountSVG(holder, svg);
 
     if (state.level === 'beginner') {
-      // 赤い線の意味を一行で示す（なぞっている側が光る）
-      var tr = TRACE[q.fn];
-      steps.innerHTML = '赤い線：<span class="step den">下の数（分母＝' + EX_NAMES[tr.sides[0]] + '）</span>→<span class="step num">上の数（分子＝' + EX_NAMES[tr.sides[1]] + '）</span>';
       setupTrace(svg, q, gm, { hyp: nHyp, ver: nVer, base: nBase });
     }
   }
@@ -925,8 +922,6 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
     var firstLen = tmp.getTotalLength();
     svg.removeChild(tmp);
     var midLen = firstLen * 0.55;
-    var stepDen = $('hint-steps').querySelector('.den');
-    var stepNum = $('hint-steps').querySelector('.num');
 
     function arrowAt(p, from) {
       var dx = p.x - from.x, dy = p.y - from.y;
@@ -976,8 +971,6 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
         else if (dist >= len + GAP) p = barPath.getPointAtLength(db);
       }
       setDot(p, visible);
-      stepDen.classList.toggle('on', dist <= firstLen);
-      stepNum.classList.toggle('on', dist > firstLen);
       arrow1.setAttribute('opacity', dist >= midLen + 6 ? '1' : '0');
       arrow2.setAttribute('opacity', dist >= len - 0.5 ? '1' : '0');
       anim.raf = requestAnimationFrame(frame);
