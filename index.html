@@ -114,7 +114,7 @@
     #screen-quiz .question { font-size: 1.9rem; margin: 2px 0; }
     #screen-quiz .hint-box { padding: 4px 8px; margin: 4px 0 2px; }
     #screen-quiz .hint-title { margin: 0; }
-    #screen-quiz .hint-box svg { max-height: max(120px, calc(100vh - 400px)); max-height: max(120px, calc(100dvh - 400px)); }
+    #screen-quiz .hint-box svg { max-height: max(120px, calc(100vh - 424px)); max-height: max(120px, calc(100dvh - 424px)); }
     #screen-quiz .choices { margin-top: 8px; gap: 6px; }
     #screen-quiz .choice { min-height: 58px; }
     #screen-quiz .feedback { margin-top: 8px; padding: 6px 10px; }
@@ -201,6 +201,7 @@
   .review-badge { display: inline-block; font-size: .75rem; font-weight: bold; color: #8a5a00; background: #fff3d6; border: 1px solid #f0cf86; border-radius: 999px; padding: 0 8px; margin-right: 6px; vertical-align: middle; }
 
   /* 不正解のときの解説 */
+  .explain-pause { text-align: center; font-size: .8rem; color: var(--sub); margin: 6px 0 0; }
   .explain { margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: #fbfcfd; }
   .explain-title { margin: 0 0 4px; font-weight: bold; color: var(--main-dark); font-size: .95rem; }
   .explain svg { display: block; width: 100%; max-width: 300px; height: auto; margin: 0 auto; }
@@ -279,6 +280,7 @@
     <div id="feedback" class="feedback hidden"></div>
     <div id="explain" class="explain hidden">
       <div id="explain-body"></div>
+      <p class="explain-pause">解説を読んでいる間は、時間は進みません。</p>
       <button type="button" id="btn-explain-next" class="btn btn-primary btn-block">わかった（次へ）</button>
     </div>
   </section>
@@ -393,6 +395,7 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
     correct: 0,
     wrongs: [],
     startTime: 0,
+    pauseStart: 0,
     elapsed: 0,
     answered: false
   };
@@ -538,6 +541,7 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
     state.wrongs = [];
     state.elapsed = 0;
     state.startTime = Date.now();
+    state.pauseStart = 0;
     rankRun.id++; // 新しい挑戦（ランキング送信は1回につき1度だけ）
     $('quiz-level').textContent = LEVEL_NAMES[state.level];
     showScreen('quiz');
@@ -616,6 +620,7 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
       // 不正解は解説を出し、ボタンで次へ。同じ問題を 3〜5 問あとに出し直す
       // 出し直しは1つの問題につき1回まで（復習問題をまた間違えても重ねない）
       if (!q.review) scheduleReview(state.questions, state.index);
+      state.pauseStart = Date.now(); // 解説を読んでいる間は時間に数えない
       showExplain(q);
     }
   }
@@ -633,6 +638,10 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
   }
 
   $('btn-explain-next').addEventListener('click', function () {
+    if (state.pauseStart) {
+      state.startTime += Date.now() - state.pauseStart;
+      state.pauseStart = 0;
+    }
     hideExplain();
     goNext();
   });
@@ -717,10 +726,12 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
     function place() {
       var r = svg.getBoundingClientRect(), w = wrap.getBoundingClientRect();
       if (!r.width) return;
-      var k = r.width / vb[2];
+      // 高さが制限されると SVG の中身は縮んで中央に寄る（左右に余白ができる）ので、その分もそろえる
+      var k = Math.min(r.width / vb[2], r.height / vb[3]);
+      var ox = (r.width - vb[2] * k) / 2, oy = (r.height - vb[3] * k) / 2;
       items.forEach(function (it) {
-        it.el.style.left = (r.left - w.left + (it.x - vb[0]) * k) + 'px';
-        it.el.style.top = (r.top - w.top + (it.y - vb[1]) * k) + 'px';
+        it.el.style.left = (r.left - w.left + ox + (it.x - vb[0]) * k) + 'px';
+        it.el.style.top = (r.top - w.top + oy + (it.y - vb[1]) * k) + 'px';
         it.el.style.transform = 'translate(-50%, -50%) scale(' + k + ')';
       });
     }
@@ -822,6 +833,9 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
     mountSVG(holder, svg);
 
     if (state.level === 'beginner') {
+      // 赤い線の意味を一行で示す（なぞっている側が光る）
+      var tr = TRACE[q.fn];
+      steps.innerHTML = '赤い線：<span class="step den">下の数（分母＝' + EX_NAMES[tr.sides[0]] + '）</span>→<span class="step num">上の数（分子＝' + EX_NAMES[tr.sides[1]] + '）</span>';
       setupTrace(svg, q, gm, { hyp: nHyp, ver: nVer, base: nBase });
     }
   }
@@ -911,6 +925,8 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
     var firstLen = tmp.getTotalLength();
     svg.removeChild(tmp);
     var midLen = firstLen * 0.55;
+    var stepDen = $('hint-steps').querySelector('.den');
+    var stepNum = $('hint-steps').querySelector('.num');
 
     function arrowAt(p, from) {
       var dx = p.x - from.x, dy = p.y - from.y;
@@ -960,6 +976,8 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
         else if (dist >= len + GAP) p = barPath.getPointAtLength(db);
       }
       setDot(p, visible);
+      stepDen.classList.toggle('on', dist <= firstLen);
+      stepNum.classList.toggle('on', dist > firstLen);
       arrow1.setAttribute('opacity', dist >= midLen + 6 ? '1' : '0');
       arrow2.setAttribute('opacity', dist >= len - 0.5 ? '1' : '0');
       anim.raf = requestAnimationFrame(frame);
