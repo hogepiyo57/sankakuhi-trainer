@@ -361,8 +361,8 @@
 // 空（''）のままなら、ランキング関係の表示はすべて出ず、今まで通り動きます。
 // 設定方法は同じフォルダの「ランキング設定手順.md」を見てください。
 var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22dgIEydm3do0VhHG8uHcTjIYAzcCe3P9AYFISozWi0ojDmxgQ/exec';
-// 鈍角のランキングは、Apps Script を新しい gas/Code.gs で再デプロイしたら true にする
-var OBTUSE_RANKING = false;
+// 鈍角のランキングを使う（Apps Script 側が鈍角の級に対応していること）
+var OBTUSE_RANKING = true;
 
 (function () {
   'use strict';
