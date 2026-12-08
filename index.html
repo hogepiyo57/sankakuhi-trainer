@@ -66,6 +66,10 @@
     min-height: 72px;
   }
   .level-btn small { display: block; font-weight: normal; font-size: .75rem; color: var(--sub); margin-top: 2px; line-height: 1.3; }
+  .mode-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .mode-btn { border: 2px solid var(--line); background: #fff; border-radius: 12px; padding: 8px 4px; cursor: pointer; font: inherit; font-size: 1.1rem; font-weight: bold; color: var(--ink); }
+  .mode-btn small { display: block; font-weight: normal; font-size: .8rem; color: var(--sub); }
+  .mode-btn.selected { border-color: var(--main); background: var(--main-soft); color: var(--main-dark); }
   .level-btn.selected { border-color: var(--main); background: var(--main-soft); color: var(--main-dark); }
   .btn {
     display: inline-block;
@@ -119,6 +123,8 @@
     #screen-quiz .choice { min-height: 58px; }
     #screen-quiz .feedback { margin-top: 8px; padding: 6px 10px; }
     #screen-quiz .feedback .fb-chara { height: 48px; width: 48px; }
+    #screen-quiz.obtuse .hint-box svg { max-height: max(120px, calc(100vh - 452px)); max-height: max(120px, calc(100dvh - 452px)); }
+    #screen-quiz .choices.obtuse .choice { min-height: 50px; padding: 1px 4px; font-size: 1rem; }
   }
 
   .hint-steps { text-align: center; font-size: .85rem; color: var(--sub); margin-top: 2px; }
@@ -126,9 +132,11 @@
   .hint-steps span.step.on { background: var(--ng-soft); color: var(--ng); font-weight: bold; }
   /* 選択肢は2段：上段＝sin・cos がとる値（0 → 1 の小さい順）、下段＝tan だけに出てくる値（中央寄せ） */
   .choices { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
-  .choices > .choice:nth-child(6) { grid-column: 2; }
-  .choices > .choice:nth-child(7) { grid-column: 3; }
-  .choices > .choice:nth-child(8) { grid-column: 4; }
+  .choices:not(.obtuse) > .choice:nth-child(6) { grid-column: 2; }
+  .choices:not(.obtuse) > .choice:nth-child(7) { grid-column: 3; }
+  .choices:not(.obtuse) > .choice:nth-child(8) { grid-column: 4; }
+  /* 鈍角は3段：上段＝0と正の値、中段＝真下に符号が反対の値、下段＝tan の値（左が負・右が正） */
+  .choices.obtuse > .choice:nth-child(6) { grid-column: 2; }
   .choice {
     border: 2px solid var(--line);
     background: #fff;
@@ -147,6 +155,7 @@
   .choice:disabled { cursor: default; opacity: .55; }
   .choice.correct { border-color: var(--ok); background: var(--ok-soft); opacity: 1; }
   .choice.wrong { border-color: var(--ng); background: var(--ng-soft); opacity: 1; }
+  .choices.obtuse .choice { min-height: 62px; padding: 4px; }
   .feedback { margin-top: 14px; padding: 12px; border-radius: 12px; text-align: center; font-size: 1.1rem; font-weight: bold; }
   .feedback.ok { background: var(--ok-soft); color: var(--ok); }
   .feedback.ng { background: var(--ng-soft); color: var(--ng); }
@@ -187,6 +196,7 @@
     .choices { gap: 6px; }
     .choice { min-height: 66px; font-size: 1.05rem; }
     .level-btn { font-size: 1rem; }
+    .choices.obtuse .choice { min-height: 58px; }
     .btn-row { grid-template-columns: 1fr; }
   }
   .katex { font-size: 1.1em; }
@@ -196,6 +206,9 @@
   .svg-tex.angle { color: #2f6690; font-size: 15px; }
   .svg-tex.num { color: #e0302a; }
   .svg-tex.den { color: #1f5fbf; }
+  .svg-tex.axis { color: #5b6775; font-size: 14px; }
+  .svg-tex.xval { border-radius: 8px; padding: 2px 5px; transition: background .25s, color .25s; }
+  .svg-tex.xval.flash { background: #fbe8e6; color: #c0392b; }
 
   /* 復習バッジ */
   .review-badge { display: inline-block; font-size: .75rem; font-weight: bold; color: #8a5a00; background: #fff3d6; border: 1px solid #f0cf86; border-radius: 999px; padding: 0 8px; margin-right: 6px; vertical-align: middle; }
@@ -252,6 +265,11 @@
   <section id="screen-start" class="card">
     <label class="field-label" for="username">ユーザーネーム</label>
     <input type="text" id="username" maxlength="20" placeholder="名前を入力" autocomplete="off">
+    <div class="section-title">角の範囲を選ぶ</div>
+    <div class="mode-grid">
+      <button type="button" class="mode-btn selected" data-mode="acute">鋭角<small></small></button>
+      <button type="button" class="mode-btn" data-mode="obtuse">鈍角<small></small></button>
+    </div>
     <div class="section-title">レベルを選ぶ</div>
     <div class="level-grid">
       <button type="button" class="level-btn selected" data-level="beginner">初級<small>三角形と辺の比<br>＋なぞりヒント</small></button>
@@ -343,6 +361,8 @@
 // 空（''）のままなら、ランキング関係の表示はすべて出ず、今まで通り動きます。
 // 設定方法は同じフォルダの「ランキング設定手順.md」を見てください。
 var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22dgIEydm3do0VhHG8uHcTjIYAzcCe3P9AYFISozWi0ojDmxgQ/exec';
+// 鈍角のランキングは、Apps Script を新しい gas/Code.gs で再デプロイしたら true にする
+var OBTUSE_RANKING = false;
 
 (function () {
   'use strict';
@@ -351,10 +371,13 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
   var TOTAL = 20;
   var LEVEL_NAMES = { beginner: '初級', intermediate: '中級', advanced: '上級' };
   var CHOICES = ['0', '1/2', '1/r2', 'r3/2', '1', '1/r3', 'r3', 'none'];
+  var OB_CHOICES = ['0', '1/2', '1/r2', 'r3/2', '1',
+    '-1/2', '-1/r2', '-r3/2', '-1',
+    '-r3', '-1/r3', 'none', '1/r3', 'r3'];
   var ANSWERS = {
-    sin: { 0: '0', 30: '1/2', 45: '1/r2', 60: 'r3/2', 90: '1' },
-    cos: { 0: '1', 30: 'r3/2', 45: '1/r2', 60: '1/2', 90: '0' },
-    tan: { 0: '0', 30: '1/r3', 45: '1', 60: 'r3', 90: 'none' }
+    sin: { 0: '0', 30: '1/2', 45: '1/r2', 60: 'r3/2', 90: '1', 120: 'r3/2', 135: '1/r2', 150: '1/2', 180: '0' },
+    cos: { 0: '1', 30: 'r3/2', 45: '1/r2', 60: '1/2', 90: '0', 120: '-1/2', 135: '-1/r2', 150: '-r3/2', 180: '-1' },
+    tan: { 0: '0', 30: '1/r3', 45: '1', 60: 'r3', 90: 'none', 120: '-r3', 135: '-1', 150: '-1/r3', 180: '0' }
   };
   var FUNCS = ['sin', 'cos', 'tan'];
 
@@ -364,9 +387,11 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
     return katex.renderToString(src, { throwOnError: false, strict: false });
   }
   function termTeX(t) {
+    if (t.charAt(0) === '-') return '-' + termTeX(t.slice(1));
     return t.charAt(0) === 'r' ? '\\sqrt{' + t.slice(1) + '}' : t;
   }
   function keyTeX(key) {
+    if (key.charAt(0) === '-') return '-' + keyTeX(key.slice(1));
     var parts = key.split('/');
     if (parts.length === 2) return '\\dfrac{' + termTeX(parts[0]) + '}{' + termTeX(parts[1]) + '}';
     return termTeX(key);
@@ -389,6 +414,7 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
   // ===== 状態 =====
   var state = {
     name: '',
+    mode: 'acute', // 'acute'＝鋭角、'obtuse'＝鈍角
     level: 'beginner',
     questions: [],
     index: 0,
@@ -435,6 +461,33 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
     if (!btnStart.disabled) startQuiz();
   });
 
+  var LEVEL_NOTES = {
+    acute: { beginner: '三角形と辺の比<br>＋なぞりヒント', intermediate: '三角形と<br>角度のみ', advanced: 'ヒントなし<br>0°・90°も出題' },
+    obtuse: { beginner: '半円と三角形の値<br>＋なぞりヒント', intermediate: '半円と<br>角度のみ', advanced: 'ヒントなし<br>90°・180°も出題' }
+  };
+  var modeBtns = document.querySelectorAll('.mode-btn');
+  modeBtns[0].querySelector('small').innerHTML = tex('0^\\circ \\sim 90^\\circ');
+  modeBtns[1].querySelector('small').innerHTML = tex('90^\\circ \\sim 180^\\circ');
+  function setMode(mode) {
+    state.mode = mode;
+    Array.prototype.forEach.call(modeBtns, function (b) {
+      b.classList.toggle('selected', b.getAttribute('data-mode') === mode);
+    });
+    Array.prototype.forEach.call(levelBtns, function (b) {
+      b.querySelector('small').innerHTML = LEVEL_NOTES[mode][b.getAttribute('data-level')];
+    });
+    $('btn-show-ranking').classList.toggle('hidden', !rankingAvailable());
+  }
+  Array.prototype.forEach.call(modeBtns, function (b) {
+    b.addEventListener('click', function () { setMode(b.getAttribute('data-mode')); });
+  });
+  function rankingAvailable() {
+    return typeof RANKING_URL === 'string' && RANKING_URL.trim() !== '' && (state.mode !== 'obtuse' || OBTUSE_RANKING);
+  }
+  // ランキングに送る級の名前（鈍角は別の枠）
+  function rankKey(level) { return state.mode === 'obtuse' ? 'obtuse_' + level : level; }
+  function levelLabel() { return (state.mode === 'obtuse' ? '鈍角 ' : '') + LEVEL_NAMES[state.level]; }
+
   // ===== 出題生成 =====
   function sameQ(a, b) {
     return !!a && !!b && a.fn === b.fn && a.angle === b.angle;
@@ -480,7 +533,9 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
 
   // 初級・中級：9種類×2回＋ランダム2問、上級：15種類×1回＋ランダム5問
   function makeQuestions(level) {
-    var angles = level === 'advanced' ? [0, 30, 45, 60, 90] : [30, 45, 60];
+    var angles = state.mode === 'obtuse'
+      ? (level === 'advanced' ? [90, 120, 135, 150, 180] : [120, 135, 150])
+      : (level === 'advanced' ? [0, 30, 45, 60, 90] : [30, 45, 60]);
     var types = [];
     FUNCS.forEach(function (fn) {
       angles.forEach(function (a) { types.push({ fn: fn, angle: a }); });
@@ -543,7 +598,9 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
     state.startTime = Date.now();
     state.pauseStart = 0;
     rankRun.id++; // 新しい挑戦（ランキング送信は1回につき1度だけ）
-    $('quiz-level').textContent = LEVEL_NAMES[state.level];
+    $('quiz-level').textContent = levelLabel();
+    $('screen-quiz').classList.toggle('obtuse', state.mode === 'obtuse');
+    choicesEl.classList.toggle('obtuse', state.mode === 'obtuse');
     showScreen('quiz');
     renderQuestion();
   }
@@ -563,7 +620,7 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
 
     // 選択肢
     choicesEl.innerHTML = '';
-    CHOICES.forEach(function (key) {
+    (state.mode === 'obtuse' ? OB_CHOICES : CHOICES).forEach(function (key) {
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'choice';
@@ -770,6 +827,7 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
   };
 
   function renderHint(q) {
+    if (state.mode === 'obtuse') return renderHintObtuse(q);
     stopAnimation();
     var box = $('hint-box');
     var holder = $('hint-svg-holder');
@@ -1078,6 +1136,7 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
   }
 
   function showExplain(q) {
+    if (state.mode === 'obtuse') return showExplainObtuse(q);
     var box = $('explain');
     var body = $('explain-body');
     var fn = q.fn, a = q.angle;
@@ -1138,6 +1197,273 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
     $('explain-body').innerHTML = '';
   }
 
+  // ===== 鈍角（90°〜180°） =====
+  function obName(side) { return { hyp: 'r', ver: 'y', base: 'x' }[side]; }
+
+  // 半円上の点 P の座標と半径（hyp＝r、ver＝y、base＝x）
+  var OB_SIDE_VALUES = {
+    120: { hyp: '2', ver: 'r3', base: '-1' },
+    135: { hyp: 'r2', ver: '1', base: '-1' },
+    150: { hyp: '2', ver: '1', base: '-r3' }
+  };
+
+  var OX = 180, OY = 222, RAD = 165; // 原点と半円の半径（px）
+
+  // 角 deg の点 P と、x 軸に下ろした足 H。L＝原点、T＝P、R＝H
+  function circleGeom(deg) {
+    var th = deg * Math.PI / 180;
+    var px = OX + RAD * Math.cos(th), py = OY - RAD * Math.sin(th);
+    var L = { x: OX, y: OY }, R = { x: px, y: OY }, T = { x: px, y: py };
+    return { L: L, R: R, T: T, C: { x: (L.x + R.x + T.x) / 3, y: (L.y + R.y + T.y) / 3 } };
+  }
+  function normalsOf(g) {
+    return { hyp: outwardNormal(g.L, g.T, g.C), ver: outwardNormal(g.T, g.R, g.C), base: outwardNormal(g.L, g.R, g.C) };
+  }
+  function triPoints(g) {
+    return g.L.x + ',' + g.L.y + ' ' + g.R.x + ',' + g.R.y + ' ' + g.T.x + ',' + g.T.y;
+  }
+  // 軸・半円・角の扇形
+  function drawBase(svg, deg) {
+    el('path', { d: 'M ' + (OX - RAD) + ' ' + OY + ' A ' + RAD + ' ' + RAD + ' 0 0 1 ' + (OX + RAD) + ' ' + OY, fill: 'none', stroke: '#aab4bf', 'stroke-width': '1.5' }, svg);
+    el('path', { d: 'M 2 ' + OY + ' H 356 M ' + OX + ' ' + (OY + 14) + ' V 30', fill: 'none', stroke: '#7b8794', 'stroke-width': '1.2' }, svg);
+    el('path', { d: 'M 356 ' + OY + ' l -9 -4 v 8 z M ' + OX + ' 30 l -4 9 h 8 z', fill: '#7b8794' }, svg);
+    svgTeX(svg, 353, OY + 15, 'x', 'axis');
+    svgTeX(svg, OX + 13, 32, 'y', 'axis');
+    svgTeX(svg, OX - 10, OY + 14, 'O', 'axis');
+    var th = deg * Math.PI / 180, ar = 28;
+    el('path', {
+      d: 'M ' + OX + ' ' + OY + ' L ' + (OX + ar) + ' ' + OY + ' A ' + ar + ' ' + ar + ' 0 0 0 ' + (OX + ar * Math.cos(th)) + ' ' + (OY - ar * Math.sin(th)) + ' Z',
+      fill: '#e6eef5', stroke: '#2f6690', 'stroke-width': '1.5'
+    }, svg);
+  }
+  function angleLabel(svg, deg) {
+    var pos = { 90: [45, 48], 120: [75, 70], 135: [68, 64], 150: [62, 58], 180: [65, 52] }[deg];
+    var a = pos[0] * Math.PI / 180, lr = pos[1];
+    svgTeX(svg, OX + lr * Math.cos(a), OY - lr * Math.sin(a), deg + '^\\circ', 'angle');
+  }
+  function rightMark(svg, g, color) {
+    var s = 12, dir = g.L.x > g.R.x ? 1 : -1;
+    el('polyline', {
+      points: (g.R.x + dir * s) + ',' + g.R.y + ' ' + (g.R.x + dir * s) + ',' + (g.R.y - s) + ' ' + g.R.x + ',' + (g.R.y - s),
+      fill: 'none', stroke: color, 'stroke-width': '1.5'
+    }, svg);
+  }
+  // 辺のラベルの位置
+  function labelPos(g, side) {
+    var n = normalsOf(g)[side];
+    var a = side === 'ver' ? g.T : g.L, b = side === 'hyp' ? g.T : g.R;
+    var d = side === 'base' ? 22 : 24;
+    return { x: (a.x + b.x) / 2 + n.x * d, y: (a.y + b.y) / 2 + n.y * d };
+  }
+
+  function renderHintObtuse(q) {
+    stopAnimation();
+    var box = $('hint-box');
+    var holder = $('hint-svg-holder');
+    var steps = $('hint-steps');
+    holder.innerHTML = '';
+    steps.innerHTML = '';
+
+    if (state.level === 'advanced') {
+      box.classList.add('hidden');
+      return;
+    }
+    box.classList.remove('hidden');
+
+    var g = circleGeom(q.angle);             // 左の三角形（鈍角）
+    var m = circleGeom(180 - q.angle);       // 右に折り返した鋭角の三角形
+    var svg = el('svg', { viewBox: '0 0 ' + VB_W + ' ' + VB_H, role: 'img', 'aria-label': q.angle + '度と半円' });
+    var defs = el('defs', null, svg);
+    var filt = el('filter', { id: 'glow', x: '-150%', y: '-150%', width: '400%', height: '400%' }, defs);
+    el('feGaussianBlur', { stdDeviation: '3.5', result: 'b' }, filt);
+    var merge = el('feMerge', null, filt);
+    el('feMergeNode', { 'in': 'b' }, merge);
+    el('feMergeNode', { 'in': 'b' }, merge);
+    el('feMergeNode', { 'in': 'SourceGraphic' }, merge);
+
+    drawBase(svg, q.angle);
+    if (state.level === 'beginner') {
+      el('polygon', { points: triPoints(m), fill: 'none', stroke: '#9aa6b2', 'stroke-width': '2', 'stroke-dasharray': '6 5', 'stroke-linejoin': 'round' }, svg);
+      rightMark(svg, m, '#9aa6b2');
+    }
+    el('polygon', { points: triPoints(g), fill: 'none', stroke: '#000', 'stroke-width': '2.5', 'stroke-linejoin': 'round' }, svg);
+    rightMark(svg, g, '#000');
+    el('circle', { cx: g.T.x, cy: g.T.y, r: '4', fill: '#000' }, svg);
+    var n = normalsOf(g);
+    svgTeX(svg, g.T.x - 14, g.T.y - 12, 'P', 'axis');
+    angleLabel(svg, q.angle);
+
+    if (state.level === 'beginner') {
+      var vals = OB_SIDE_VALUES[q.angle];
+      ['hyp', 'ver', 'base'].forEach(function (k) {
+        var p = labelPos(g, k);
+        svgTeX(svg, p.x, p.y, keyTeX(vals[k]), k === 'base' ? 'xval' : '');
+      });
+    }
+
+    mountSVG(holder, svg);
+
+    if (state.level === 'beginner') {
+      setupTraceObtuse(svg, q, g, m, holder.querySelector('.svg-tex.xval'));
+    }
+  }
+
+  function setupTraceObtuse(svg, q, g, m, xLabel) {
+    svg.style.overflow = 'visible';
+    var red = '#e0302a';
+    var st = cursiveStrokes(q.fn, m, normalsOf(m));
+    // 左の三角形を分母→分子の順になぞる折れ線（辺の少し外側）
+    var n = normalsOf(g), d = 10;
+    var ends = { hyp: [g.L, g.T], ver: [g.T, g.R], base: [g.L, g.R] };
+    var pts = TRACE[q.fn].pts.map(function (k) { return g[k]; });
+    var leftD = TRACE[q.fn].sides.map(function (side, i) {
+      var a = pts[i], b = pts[i + 1], v = n[side];
+      return (i ? ' L ' : 'M ') + (a.x + v.x * d) + ' ' + (a.y + v.y * d) + ' L ' + (b.x + v.x * d) + ' ' + (b.y + v.y * d);
+    }).join('');
+
+    function mkPath(dStr) {
+      var p = el('path', { d: dStr, fill: 'none', stroke: red, 'stroke-width': '3.5', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, svg);
+      var len = p.getTotalLength();
+      p.setAttribute('stroke-dasharray', len + ' ' + len);
+      p.setAttribute('stroke-dashoffset', len);
+      return { el: p, len: len };
+    }
+    function show(path, dist) {
+      var v = Math.max(0, Math.min(path.len, dist));
+      path.el.setAttribute('stroke-dashoffset', String(path.len - v));
+      path.el.style.visibility = v > 0 ? 'visible' : 'hidden';
+      return path.el.getPointAtLength(v);
+    }
+    var main = mkPath(st.main);
+    var bar = st.bar ? mkPath(st.bar) : null;
+    var left = mkPath(leftD);
+    var flip = el('polygon', { points: triPoints(m), fill: 'rgba(224,48,42,.10)', stroke: red, 'stroke-width': '2.5', 'stroke-linejoin': 'round' }, svg);
+
+    var last = pts[2], prev = pts[1], lv = n[TRACE[q.fn].sides[1]];
+    var ex = last.x + lv.x * d, ey = last.y + lv.y * d;
+    var ux = last.x - prev.x, uy = last.y - prev.y, ul = Math.hypot(ux, uy);
+    ux /= ul; uy /= ul;
+    var arrow = el('polygon', {
+      points: ex + ',' + ey + ' ' + (ex - ux * 12 - uy * 6) + ',' + (ey - uy * 12 + ux * 6) + ' ' + (ex - ux * 12 + uy * 6) + ',' + (ey - uy * 12 - ux * 6),
+      fill: red, opacity: '0'
+    }, svg);
+
+    var glow = el('circle', { r: '9', fill: '#ff6b5e', opacity: '0.55', filter: 'url(#glow)' }, svg);
+    var dot = el('circle', { r: '5', fill: '#ff3b30', filter: 'url(#glow)' }, svg);
+    var core = el('circle', { r: '2', fill: '#fff' }, svg);
+
+    var SPEED = 330, GAP = 90;
+    var t1 = (main.len + (bar ? GAP + bar.len : 0)) / SPEED * 1000; // 筆記体
+    var t2 = t1 + 300;                       // ひと呼吸
+    var t3 = t2 + 750;                       // 折り返し
+    var t4 = t3 + left.len / SPEED * 1000;   // 左をなぞる
+    var cycle = t4 + 1400;
+    var myToken = ++anim.token;
+    var t0 = null;
+
+    function frame(ts) {
+      if (myToken !== anim.token) return;
+      if (t0 === null) t0 = ts;
+      var t = (ts - t0) % cycle;
+      var dist = Math.min(t, t1) / 1000 * SPEED;
+      var p = show(main, dist), visible = true;
+      if (bar) {
+        var bp = show(bar, dist - main.len - GAP);
+        if (dist > main.len && dist < main.len + GAP) visible = false;
+        else if (dist >= main.len + GAP) p = bp;
+      }
+      // 右の筆記体は、折り返したあとは薄く残す
+      var fade = t < t2 ? 1 : Math.max(0.18, 1 - (t - t2) / (t3 - t2));
+      main.el.style.opacity = fade;
+      if (bar) bar.el.style.opacity = fade;
+
+      var k = Math.max(0, Math.min(1, (t - t2) / (t3 - t2)));
+      var sx = Math.cos(Math.PI * k); // 1 → -1
+      flip.setAttribute('transform', 'translate(' + OX + ' 0) scale(' + sx + ' 1) translate(' + (-OX) + ' 0)');
+      flip.style.visibility = (t >= t2 && t < t3 + 250) ? 'visible' : 'hidden';
+      if (t >= t1 && t < t3) visible = false;
+
+      var lp = show(left, (t - t3) / 1000 * SPEED);
+      if (t >= t3) p = lp;
+      arrow.setAttribute('opacity', t >= t4 ? '1' : '0');
+      if (xLabel) xLabel.classList.toggle('flash', t >= t3);
+      if (t > t4 + 800) visible = false;
+
+      [glow, dot, core].forEach(function (c) {
+        c.setAttribute('cx', p.x);
+        c.setAttribute('cy', p.y);
+        c.style.visibility = visible ? 'visible' : 'hidden';
+      });
+      anim.raf = requestAnimationFrame(frame);
+    }
+    anim.raf = requestAnimationFrame(frame);
+  }
+
+  // 解説の図。分子を赤、分母を青の太線にする（値が 0 の辺は点になる）
+  function drawExplainSVGObtuse(q) {
+    var a = q.angle, vals = OB_SIDE_VALUES[a];
+    var g = circleGeom(a);
+    var svg = el('svg', { viewBox: '0 0 ' + VB_W + ' ' + VB_H, role: 'img', 'aria-label': a + '度と半円' });
+    drawBase(svg, a);
+    var tr = TRACE[q.fn], den = tr.sides[0], num = tr.sides[1];
+    var ends = { hyp: [g.L, g.T], ver: [g.T, g.R], base: [g.L, g.R] };
+    if (vals) {
+      var m = circleGeom(180 - a);
+      el('polygon', { points: triPoints(m), fill: 'none', stroke: '#9aa6b2', 'stroke-width': '2', 'stroke-dasharray': '6 5' }, svg);
+      rightMark(svg, m, '#9aa6b2');
+      var th = (180 - a) * Math.PI / 180;
+      svgTeX(svg, OX + 52 * Math.cos(th / 2) + 4, OY - Math.max(10, 52 * Math.sin(th / 2)), (180 - a) + '^\\circ', 'axis');
+    }
+    ['hyp', 'ver', 'base'].filter(function (k) { return k !== num && k !== den; }).concat([den, num]).forEach(function (k) {
+      var col = k === num ? EX_NUM : (k === den ? EX_DEN : '#000');
+      var thick = k === num || k === den;
+      el('line', { x1: ends[k][0].x, y1: ends[k][0].y, x2: ends[k][1].x, y2: ends[k][1].y, stroke: col, 'stroke-width': thick ? '5' : '2.5', 'stroke-linecap': 'round' }, svg);
+    });
+    el('circle', { cx: g.T.x, cy: g.T.y, r: '5', fill: '#000' }, svg);
+    if (vals) {
+      rightMark(svg, g, '#000');
+      ['hyp', 'ver', 'base'].forEach(function (k) {
+        var p = labelPos(g, k);
+        svgTeX(svg, p.x, p.y, keyTeX(vals[k]), k === num ? 'num' : (k === den ? 'den' : ''));
+      });
+      angleLabel(svg, a);
+    } else {
+      svgTeX(svg, a === 90 ? OX - 38 : OX - RAD + 34, a === 90 ? OY - RAD - 4 : OY - 22, a === 90 ? 'P(0,\\,r)' : 'P(-r,\\,0)', '');
+      angleLabel(svg, a);
+    }
+    return svg;
+  }
+
+  function showExplainObtuse(q) {
+    var box = $('explain');
+    var body = $('explain-body');
+    var fn = q.fn, a = q.angle;
+    var key = ANSWERS[fn][a];
+    var tr = TRACE[fn];
+    var den = tr.sides[0], num = tr.sides[1];
+
+    body.innerHTML = '<p class="explain-title">解説</p>';
+    mountSVG(body, drawExplainSVGObtuse(q));
+    var vals = OB_SIDE_VALUES[a];
+    var axis = { 90: { hyp: 'r', ver: 'r', base: '0' }, 180: { hyp: 'r', ver: '0', base: '-r' } };
+    var nv = vals ? termTeX(vals[num]) : axis[a][num];
+    var dv = vals ? termTeX(vals[den]) : axis[a][den];
+    var formula = questionTeX(q) + ' = \\dfrac{' + colTeX(EX_NUM, obName(num)) + '}{' + colTeX(EX_DEN, obName(den)) + '}' +
+      ' = \\dfrac{' + colTeX(EX_NUM, nv) + '}{' + colTeX(EX_DEN, dv) + '}';
+    if (key === 'none') formula += '\;\\rightarrow\; \\text{なし}';
+    else if (!vals || key.charAt(0) === '-' || vals[num] + '/' + vals[den] !== key) formula += ' = ' + keyTeX(key);
+    var f = document.createElement('div');
+    f.className = 'explain-formula';
+    f.innerHTML = tex(formula);
+    body.appendChild(f);
+
+    var btn = $('btn-explain-next');
+    btn.textContent = state.index >= TOTAL - 1 ? '結果を見る' : 'わかった（次へ）';
+    box.classList.remove('hidden');
+    try { btn.focus({ preventScroll: true }); } catch (e) { btn.focus(); }
+    if (box.scrollIntoView) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
   // ===== 結果画面 =====
   function formatTime(ms) {
     var sec = Math.round(ms / 1000);
@@ -1147,7 +1473,7 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
 
   function showResult() {
     $('res-name').textContent = state.name + ' さん';
-    $('res-level').textContent = LEVEL_NAMES[state.level];
+    $('res-level').textContent = levelLabel();
     $('res-score').textContent = state.correct + ' / ' + TOTAL;
     $('res-time').textContent = formatTime(state.elapsed);
     var perfect = state.correct === TOTAL;
@@ -1231,7 +1557,7 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
   // 結果画面：記録を送ってランキングを表示
   function submitRanking() {
     var box = $('res-ranking');
-    if (!RANKING_ON) { box.classList.add('hidden'); return; }
+    if (!rankingAvailable()) { box.classList.add('hidden'); return; }
     if (rankRun.sent === rankRun.id) return; // この結果はもう送った
     rankRun.sent = rankRun.id;
 
@@ -1240,12 +1566,12 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
     var meEl = $('res-ranking-me');
     var table = $('res-ranking-table');
     box.classList.remove('hidden');
-    $('res-ranking-title').textContent = 'ランキング（' + LEVEL_NAMES[state.level] + '）';
+    $('res-ranking-title').textContent = 'ランキング（' + levelLabel() + '）';
     meEl.classList.add('hidden');
     table.classList.add('hidden');
     setStatus(statusEl, '記録を送信しています…', false);
 
-    var payload = { name: state.name, level: state.level, score: state.correct, timeMs: state.elapsed };
+    var payload = { name: state.name, level: rankKey(state.level), score: state.correct, timeMs: state.elapsed };
     fetchJSON(RANKING_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -1279,7 +1605,7 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
     });
     table.classList.add('hidden');
     setStatus(statusEl, '読み込んでいます…', false);
-    fetchJSON(RANKING_URL + (RANKING_URL.indexOf('?') >= 0 ? '&' : '?') + 'level=' + encodeURIComponent(level))
+    fetchJSON(RANKING_URL + (RANKING_URL.indexOf('?') >= 0 ? '&' : '?') + 'level=' + encodeURIComponent(rankKey(level)))
       .then(function (data) {
         if (token !== viewToken) return;
         if (!data || !data.ok) {
@@ -1306,6 +1632,7 @@ var RANKING_URL = 'https://script.google.com/macros/s/AKfycbzbhSzpv88TTMq1c5WL22
   $('btn-show-ranking').classList.toggle('hidden', !RANKING_ON);
   $('btn-show-ranking').addEventListener('click', function () {
     if (!RANKING_ON) return;
+    document.querySelector('.rank-title').textContent = state.mode === 'obtuse' ? 'ランキング（鈍角）' : 'ランキング';
     showScreen('ranking');
     loadRanking(state.level);
   });
